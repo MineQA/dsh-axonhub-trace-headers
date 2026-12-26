@@ -1,0 +1,9 @@
+- insert:
+    - id: axonhub-session-trace-headers
+      name: '@local/axonhub-session-trace-headers'
+      config:
+        providers:
+          AxonHub:
+            enabled: true
+            threadHeader: true
+            traceHeader: true

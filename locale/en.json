@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "AxonHub session trace headers",
+    "description": "Adds AxonHub's native tracking headers to pi-ai provider requests. AH-Thread-Id identifies the DSH conversation, including ordinary calls and auxiliary calls such as title generation, compaction, auto-review and timeline reports. AH-Trace-Id groups each user turn's ordinary calls with the auto-review and in-turn compaction they trigger; titles, reports and manual compaction while idle form separate Traces. Configure subagent attribution per provider: Independent keeps each subagent's own Thread and Trace (default); Shared root Thread groups the whole subagent tree under the root conversation while each agent keeps its own turn Traces; Inherit root user-turn Trace also shares the root user turn that triggered the work. A background subagent keeps its original anchor after the parent turn ends. Configure each provider in its card under Settings > Models."
+  }
+}

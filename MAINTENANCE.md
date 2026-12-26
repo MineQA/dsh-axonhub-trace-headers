@@ -1,0 +1,155 @@
+# AxonHub × DSH 项目维护说明
+
+最后核对：2026-12-25；DSH `0.3.0-rc.3`，安装目录 `D:\DSH-NEXT`。
+
+`E:\dshTemp` 是 DSH 的共享默认工作区，不同对话可能并存，不应在它的根目录散放本项目文件。本项目全部收拢在下一级目录 `E:\dshTemp\dsh-axonhub-trace-headers\`；下文相对路径都以该目录为根。
+
+包根目录的 `index.js` 是当前实际运行、会随 DSH 请求执行的 Host 插件；`legacy\axonhub-server-plugin\` 里的 `.axplugin` 是更早的 AxonHub 服务端插件交付物，两者不是同一层的插件。把历史服务端交付物与只读维护工具放进包内子目录不会让它们参与 DSH 运行；Host/Client 仍只由 `package.json` 声明的入口加载。
+
+## 1. 目录与职责
+
+| 路径 | 用途 | 维护注意 |
+|---|---|---|
+| `index.js` | Host 半：配置 schema、事件归属、写入 `AH-Thread-Id` / `AH-Trace-Id` | 运行时无文件、网络或密钥访问；不要重新引入临时诊断代码 |
+| `client.js` | Web 半：在 pi-ai 供应商卡片中显示和保存每供应商设置 | 通过 `configForms` / `form.mutate` 写配置，不直接改 profile 文件 |
+| `package.json`、`cordis.patch.yml` | 本地包声明、bundle 入口与默认插入配置 | 包是 ESM；测试脚本因此使用 `.cjs` |
+| `locale/*.json` | 插件清单/卡片的标题、描述等静态文案 | 卡片内联文案在 `client.js`，改文案时两处一起检查 |
+| `README.md` | 面向使用者的行为与限制说明 | 行为改变时先更新这里 |
+| `MAINTENANCE.md` | 本维护交接说明：安装关系、机制、验证与约定 | 目录、命令或维护流程改变时同步更新 |
+| `test/*.cjs` | 可重复运行的 Host、子代理、Client 回归验证 | 基线为 42 + 45 + 12 项，全部通过 |
+| `tools/explore-asar.cjs` | 通过 DSH 自带 Node 只读浏览 `app.asar` | 不运行 Electron GUI，不解包整个 `app.asar`；包是 ESM，工具须保留 `.cjs` |
+| `legacy/axonhub-server-plugin/` | 历史 AxonHub 服务端插件源码 `manifest.json`、`plugin.js` 与打包产物 `dsh-session-trace.axplugin`（`example.dsh-session-trace 1.0.0`） | 已上传到 AxonHub；只把 `x-deepseek-harness-session-id` 映射成 traceId，不含权限/网络/UI；与 DSH Host 插件独立，不是 DSH 运行依赖 |
+
+查找 DSH 安装代码时，`app.asar` 是归档，普通 grep/读取工具看不到内部。可在任意目录用绝对脚本路径（这里从 `/tmp` 启动，避免 DSH 可执行文件把启动器日志写进共享工作区）：
+
+```bash
+cd /tmp
+ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/tools/explore-asar.cjs show relative/path/in/app.asar 1 80
+ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/tools/explore-asar.cjs grep 'pattern' relative/dir 50 2
+```
+
+## 2. 当前安装关系
+
+- Profile：`C:\Users\OneSnowmen\.dsh\profiles\desktop`。
+- Profile 的 `node_modules\@local\axonhub-session-trace-headers` 是指向 `E:\dshTemp\dsh-axonhub-trace-headers` 的链接。这个源码包目录同时作为本项目唯一根目录，所以把文档、历史和工具收进下一级时不必移动运行源码或改链接。**不要随意移动或重命名该目录**；若以后移动整个项目，需要同步更新链接或重新安装本地包。
+- Profile 的 `cordis.patch.yml` 中有启用条目，row id 为 `axonhub-session-trace-headers`，包名为 `@local/axonhub-session-trace-headers`。截至最后核对，已保存的供应商设置只有 `AxonHub.enabled=true` 和一个 `asd.enabled=false`；未保存的新字段按默认值解析。
+- 修改 Host/Client 运行代码后，现有实例不会自动替换旧监听器。使用 DSH 的 `plugin_manager` 对该 bundle 入口执行 reload；此前成功的目标是 `include:axonhub-session-trace-headers`，传包名到 `set_plugin` 曾报 `unknown-plugin`。重载后确认插件仍 active 且 `failed:0`。
+- 仅改 README 或测试不需要重载运行插件。
+
+## 3. 请求归属规则
+
+所有规则只对已启用且请求带 DSH `sessionId` 的供应商生效；每个供应商单独配置。
+
+| 请求类别 | `AH-Thread-Id` | `AH-Trace-Id` |
+|---|---|---|
+| 普通对话调用（`purpose` 未定义） | 当前代理所属 Thread | 活跃轮次的有效锚点 |
+| 轮内自动压缩（`purpose='compaction'` 且轮次仍活跃） | 当前代理所属 Thread | 同一活跃轮次锚点 |
+| 自动审查（`purpose='auto-review'`） | 当前代理所属 Thread | 仅当对应代理轮次仍活跃 |
+| 标题生成、时间线报告、未知 purpose | 当前代理所属 Thread | 不写，让 AxonHub 单独形成 Trace |
+| 空闲时手动 `/compact` | 当前代理所属 Thread | 不写；`idle`/`disposed` 已清除活跃轮次 |
+| 尚无可观察活跃轮次的调用 | 当前代理所属 Thread | 不写；不要用 session 级伪 Trace 回退 |
+
+`agent/inbox/claimed` 在 `pre-step` 和模型调用之前发生。每个新轮次先建立自己的 `ownTraceId=${agentSessionId}:t${turn}`；若领取的是带因果锚点的消息，有效 `traceId` 取继承锚点，否则等于自己的令牌。`turn` 来自 DSH 持久轮次编号，不一定从 1 开始。
+
+### 子代理的三档设置
+
+每供应商的 `subagentCalls`：
+
+| 值 | Thread | Trace | 说明 |
+|---|---|---|---|
+| `independent`（默认，旧配置回退值） | 子代理自己的 sessionId | 自己的 `ownTraceId` | 兼容升级前行为 |
+| `shared-thread` | 根的 sessionId | 自己的 `ownTraceId` | 会话树合并显示，但每个代理的轮次仍可单独分析 |
+| `shared-trace` | 根的 sessionId | 有效继承锚点；无锚点则自己的令牌 | 将根用户轮次及其触发的子代理工作放进同一 Trace |
+
+- 只有 `origin:'subagent'` 的后代参与合并。普通 fork、side conversation、rewind 即使有 `parentSession` 也保持独立。
+- 根解析优先使用运行中的 `SubagentRuntime.rootOf(agent)`，并保留从 `SessionHeader.parentSession`、`subagent/start` 观察到的持久边作冷恢复回退。
+- 三档按供应商生效。父子可以由不同供应商处理；共享 Thread/Trace 不意味着整个会话的每个供应商都被强制改写。
+- AxonHub 的同一 Trace 有路由/缓存亲和，也有分组价值；推荐一条 Trace 约 10–50 个请求、最大约 100。整棵大树放进一个 Trace 可能超过建议值，此时优先 `shared-thread`。
+- 根用户轮次的锚点来自正常用户输入。对空闲子代理的新人工消息建立子代理自己的新锚点，不借用父代理当时恰好活跃的轮次。
+
+### 消息因果锚点
+
+1. `agent/inbox/inserted` 时检查消息 `source.kind`，只处理 `agent-message`（任务发送、follow-up、steer）和 `subagent-settled`（完成通知）。
+2. 发送者 `source.senderSessionId` 若正在运行，取其当前有效锚点；若已空闲或 disposed，取其最近锚点。
+3. 锚点挂在**消息对象本身**上，不按接收者或时间猜测。`agent/inbox/claimed` 领取消息时消费该绑定，并将它用于接收者新轮次。
+4. 因此后台子代理在父轮次结束后仍保留开始时继承的锚点；完成通知唤醒空闲父代理时也沿用原任务锚点。对运行中子代理 steer 不改变已经开始的轮次。
+5. 若只观察到 `agent/pre-step` 而没有 `claimed`，会从 `payload.messages` 中寻找带锚点的消息后启动/确认轮次；完全无因果证据则独立起 Trace。
+
+### 状态与容量
+
+- `activeTurns`：每个 agent session 当前轮次 `{ turn, ownTraceId, traceId }`。`idle` 或 `disposed` 清除；收到重复同 turn 的 `claimed` 不重置已继承锚点。
+- `lastAnchors`：每个 agent 最新轮次锚点的短期记录，TTL **6 小时**、容量 **1024** 个 session，超出时删除最旧项；过期时惰性删除。只用于归属迟到消息或完成通知，不用于给空闲辅助请求补写 Trace。
+- `messageAnchors`：消息对象到锚点的 `WeakMap`。领取时删除绑定；不阻止消息 GC。
+- `parents` / `runtimeRoots` / 已观察到的 session 信息：用于根解析。不把无关 fork 加入 subagent 父边。
+- 上述内存状态不持久化；插件轮中途重载或漏掉入队事件时保守回退，不推断不明来源的旧锚点。
+
+### 已知且接受的边界
+
+- **旧任务通知遇到父代理已在新用户轮次运行**：父代理当前轮次不会被改写成旧 Trace；旧子代理此前调用留在旧 Trace，父代理对通知的处理计入当前轮次。这是“一个活跃轮次只有一个 Trace”的必然重叠边界。
+- 用户关闭 `threadHeader` / `traceHeader` 时不会由共享模式强制写回。
+- `shared-thread` / `shared-trace` 的主题是因果合并，不是分布式强一致事务。极晚通知、重启后没有持久因果边、漏事件均按上述保守规则回退。
+
+## 4. 配置与实现约束
+
+- 每供应商字段默认：`enabled=false`、`threadHeader=true`、`traceHeader=true`、`subagentCalls='independent'`。只有 bundle 预设把 `AxonHub` 的 `enabled` 设为 `true`。
+- `Config.toJSON()` 必须保持手写的 Schemastery wire 形式 `{uid,refs}`；`type:'dict'` 需要 `inner` 条目 schema、`sKey` 与引用表。改成普通 JSON 描述树会让真实 `new Schemastery(...)` 丢字段。
+- 只有 `providers` 的 dict 节点带 `meta.volatile`，map 的键是动态的、条目内容是非 volatile 的。DSH 不允许在 volatile 字段下再嵌一个 volatile 字段；`isVolatilePath` 已覆盖整个动态 map。改 schema 后必须跑真实安装版 Schemastery 的 projection 测试。
+- `subagentCalls` 是三个 const 分支的 union；Host 校验另有 `normalizeEntry`，Client 读取另有白名单/回退，三层都要同步维护，防止旧配置或非法值产生未归属行为。
+- Client 在 `settings.models.provider-card` 的 `llm-pi-ai` key 注册额外面板，只用 `ctx.configForms.get('axonhub-session-trace-headers')`、`whileServed` 和单字段 `form.mutate([{op:'set',path:['providers',providerId,field],value}])`。不要改成直接写 profile 或覆盖其他设置。
+- 卡片只对 `configured===true` 的已保存 pi-ai 供应商显示；草稿卡片为空。React 用 `require('react')`，模块加载走 `window.__ModuleLoader__.load`，文本走 Client locale 服务。
+- DSH 已声明的真实 purpose：普通请求 `undefined`，自动压缩 `compaction`，标题 `session-title`，自动审查 `auto-review`，时间线报告 `timeline-report`。未知 purpose 当前保守地只写 Thread；如果升级后发现新 purpose，先读取它的调用位置和生命周期，再决定是否加入 `TURN_PURPOSES`。
+
+关键安装源码位置（供升级时用 explorer 重读）：
+
+- pi-ai：`node_modules/@deepseek-ai/dsh-llm-pi-ai/src/{adapter,types}.ts`；请求头 waterfall 为 `llm-pi-ai/request-headers`，上下文有 `provider/model/baseURL/sessionId/purpose`，监听器必须 `return next()`，抛错会 fail closed。
+- Agent 身份：`dsh-agent/src/types.ts` 的 `Agent.id` 与 `dsh-agent/src/runtime-types.ts` 的 `agent.session.id`；不要依赖不存在的 `agent.sessionId` 或把 `turn` 当字符串以外的类型。
+- 事件时序：`dsh-agent-loop/src/agent.ts` 的 `inbox.claim` → `agent/inbox/claimed` → `agent/pre-step` → step/start → 模型请求；轮到末尾清理活跃轮次由 `agent/status` / `agent/disposed` 驱动。
+- 自动压缩：`dsh-compaction-basic/src/index.ts` 在 `agent/pre-step` 中可触发轮内压缩；手动 `/compact` 在轮次之间无活跃轮次。
+- 设置投影：真实 `@deepseek-ai/schemastery` 与 `dsh-settings` 的 `plainSchema` / `volatileForm` / `isVolatilePath` 是行为基准，不用手写假 schema 替代。
+
+## 5. 验证与维护流程
+
+使用 Bash 和 DSH 自带 Node（普通 PATH 上没有合适的独立 Node）。脚本自定位，可从任意目录执行；下面从 `/tmp` 启动，避免嵌入式 Electron 的 crashpad 消息在共享工作区根目录生成 `debug.log`：
+
+```bash
+cd /tmp
+ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/test/verify-host.cjs
+ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/test/verify-subagents.cjs
+ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/test/verify-client.cjs
+```
+
+最后整理后的基线：
+
+- `verify-host.cjs`：**ALL CHECKS PASSED: 42**。静态检查、真实安装版 Schemastery、volatile projection、配置归一化/保存路径、普通与辅助请求、显式禁头等。
+- `verify-subagents.cjs`：**SUBAGENT CHECKS COMPLETE: 45 passed**。三档模式、多级/冷恢复、runtime root、普通 fork 排除、后台延续、follow-up/steer、完成通知唤醒、人工直接联系、重叠边界、TTL/容量、缺事件回退。
+- `verify-client.cjs`：**CLIENT CHECKS COMPLETE: 12 passed**。延迟 CJS 注册、React hook shim、三档展示、旧值/非法值回退、保存仅改目标字段、失败提示等。
+
+脚本按自身位置解析包根目录；Host/Schemastery 路径默认从运行自己的 DSH 可执行文件推导，也可用 `DSH_INSTALL_ROOT` 指向另一安装目录。测试不硬编码 `E:\dshTemp`，整个项目搬走仍可运行，但若搬的是已安装插件目录，必须同步更新 profile 链接。测试仍在 Windows/MSYS 下用 DSH 可执行文件运行。升级 DSH 后先重跑；事件或内部 API 变化导致失败时，用 `tools/explore-asar.cjs` 对照新安装源码，再调整实现和夹具。
+
+建议修改顺序：
+
+1. 先读安装版对应源码及本目录的 `README.md`、`MAINTENANCE.md`，确认事件/配置契约。
+2. 修改 Host、Client、locale、README；跨多个区域优先一次补丁。
+3. 跑三组脚本。若需要真实运行验证，重载插件、检查 profile 日志的 active/failed；临时诊断只能是临时的，采集后撤销并再次重载，确认最终运行源没有诊断写文件代码。
+4. 只有实际做过对应验证才更新“已验证”声明；不把夹具结果写成线上 UI 或服务端已验证。
+
+## 6. 已做过的真实验证与未验证项
+
+真实运行（2026-12-25，DSH `0.3.0-rc.3`）：
+
+- 普通请求与同轮自动 `compaction` 实际携带根会话 Thread 与根 `${sessionId}:t7` Trace。
+- 通过只读短任务做过一次真实原生子代理委派：子任务以 `agent-message` 入队并带根 `:t7` 锚点；子代理自己的 session id 与 `turn=1`；runtime 根解析为父根会话，内部有效 Trace 为继承根 `:t7`。当时供应商仍为默认 `independent`，所以子代理真实发出的头是自己的 Thread 和自己的孩子 `:t1` Trace——这是兼容默认值生效的证据，不是共享模式线上验证。
+- 子代理结束后的 `subagent-settled` 通知观察到发送者最近锚点仍为根 `:t7`。真实模型 prober 会消耗一次模型调用，不是自动回归测试的一部分；测试夹具已覆盖各分支。
+- 临时诊断已从源码与工作区完全移除，最终插件运行源无 `node:fs`、写日志、网络或密钥读取。
+
+未验证/仍需真实施用时确认：
+
+- `shared-thread` 与 `shared-trace` 的实际头选择由事件夹具验证；没有把生产供应商设置切到共享模式做线上观测。
+- 未恢复 Edge/UI 检查，未验证 AxonHub 网页对新共享视图的呈现或统计；只依据 AxonHub 的协议语义与本地实际头发送。不要声称已经做了 UI 验证。
+- 服务端 `.axplugin` 的上传验证是更早独立阶段，后续 DSH 插件改动不会自动更新它，也没有证据说明两者需要一起部署；当前 Session Trace 目标由 DSH 请求头实现。
+
+## 7. 整理约定
+
+本项目只把运行源码包、文档、三套测试、一个只读工具和历史服务端交付物保留在自己的下一级目录中；共享工作区 `E:\dshTemp` 根目录只出现 `dsh-axonhub-trace-headers\`。已删除一次性的 ASAR 搜索脚本、调试监听脚本、旧实验输出和临时日志。以后临时脚本放 `/tmp` 等共享工作区之外的位置或在结束前删除；保留在 `tools/` 的应是可重复使用的只读工具。测试只保留三套会维护的回归脚本，改名前同步更新使用 README、本说明及项目记忆中记录的验证命令。
+
+嵌入式 DSH/Electron 即使以 `ELECTRON_RUN_AS_NODE=1` 运行脚本，也会在当前目录创建 `debug.log` 记录 crashpad 的无权访问提示（GUI 本身或正常启动器日志不受影响）。这是持续可再生的启动器噪声，不是插件运行日志；在 `/tmp` 运行测试即可让它落在共享工作区之外，若出现于共享工作区或项目目录直接删除即可。

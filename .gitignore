@@ -1,0 +1,9 @@
+# Embedded DSH/Electron launcher noise
+debug.log
+*.log
+
+# Local editor / OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
