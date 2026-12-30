@@ -18,6 +18,8 @@
 | `MAINTENANCE.md` | 本维护交接说明：安装关系、机制、验证与约定 | 目录、命令或维护流程改变时同步更新 |
 | `test/*.cjs` | 可重复运行的 Host、子代理、Client 回归验证 | 基线为 42 + 45 + 12 项，全部通过 |
 | `tools/explore-asar.cjs` | 通过 DSH 自带 Node 只读浏览 `app.asar` | 不运行 Electron GUI，不解包整个 `app.asar`；包是 ESM，工具须保留 `.cjs` |
+| `.github/workflows/ci.yml`、`publish.yml` | GitHub 托管 CI 与受保护 OIDC 发布 | 发布只从 `v*` 标签；仅 publish job 可取得短时 id-token，不写入 npm token；不进入 npm 包 |
+| `scripts/release-preflight.cjs`、`.check.cjs` | 发布元数据/标签/祖先/registry/真实归档闸门及离线规则回归 | 无第三方依赖，不进入 npm 包；新增或删除运行文件时同步精确的九项归档契约 |
 | `legacy/axonhub-server-plugin/` | 历史 AxonHub 服务端插件源码 `manifest.json`、`plugin.js` 与打包产物 `dsh-session-trace.axplugin`（`example.dsh-session-trace 1.0.0`） | 已上传到 AxonHub；只把 `x-deepseek-harness-session-id` 映射成 traceId，不含权限/网络/UI；与 DSH Host 插件独立，不是 DSH 运行依赖 |
 
 查找 DSH 安装代码时，`app.asar` 是归档，普通 grep/读取工具看不到内部。可在任意目录用绝对脚本路径（这里从 `/tmp` 启动，避免 DSH 可执行文件把启动器日志写进共享工作区）：
@@ -29,6 +31,16 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 ```
 
 ## 2. 公开安装与维护关系
+
+### 现行自动发布：GitHub Actions + npm Trusted Publishing
+
+- 正常版本发布只由公开仓库 `MineQA/dsh-axonhub-trace-headers` 的 GitHub Actions 执行，不在本机运行 `npm publish`/`pnpm publish`，不创建或保存长期 npm token，不在 GitHub Secrets 写入 `NPM_TOKEN`。
+- `.github/workflows/ci.yml` 在 `main` 推送、PR、手动分派时运行于 GitHub 托管 Ubuntu + Node 24：检查 JS 语法、执行无需 DSH 安装的可移植 Client 12 项检查、离线验证发布闸门规则，并用真实 `npm pack --dry-run` 检查九个归档条目。它没有 `id-token: write`，不发布。Host/子代理验证仍需要安装版 Electron DSH 和真实 Schemastery，是本地发布回归，不冒充在 Ubuntu CI 运行。
+- `.github/workflows/publish.yml` 只由推送 `v*` 标签进入发布；手动分派仅做 structural 验证，不发布。`verify` job 无 OIDC 权限；`publish` job 依赖它，使用 `environment: npm-release`，只有该 job 获 `id-token: write`，以 `npm publish --provenance --access public --tag latest` 发布。npm 包 Trusted Publishing 绑定 `MineQA/dsh-axonhub-trace-headers`、工作流文件名 `publish.yml` 和 Environment `npm-release`；GitHub Environment 对 `v*` 标签开放并设置发布审批。
+- 正式流程：在 `main` 更新 `package.json`、`CHANGELOG.md` 的正式稳定 SemVer，通过 CI 后合并，再由受保护发布角色创建并推送 `v${version}` 标签。`scripts/release-preflight.cjs` 会拒绝标签与版本不一致、非正式 SemVer、错误包名/许可/公开访问/仓库地址、已存在版本、非 `origin/main` 祖先提交、归档缺文件或多余文件（工作流、脚本、测试、工具、历史资产都被排除）。`scripts/release-preflight.check.cjs` 是离线拒绝规则回归。`scripts/` 与 `.github/` 均不在 npm `files` 白名单内。
+- 工作流返回成功不以刚发布后的即时 registry 回读为硬条件，副本传播需要时间。发布后用匿名读取核对版本、integrity 与 provenance，再在隔离 profile 安装；不要重发已接受版本或移动标签。`RELEASE_NPM_CLI=<npm-cli.js>` 仅是本机无系统 npm 时给预检脚本的 Node 工具路径，不是凭据。
+
+### 历史交付与公开安装关系
 
 - npm 包：`@onesnowmen/dsh-axonhub-trace-headers@1.0.0`，许可证 `GPL-3.0-only`。公开用户通过 DSH 插件管理器安装；归档只含 `index.js`、`client.js`、`cordis.patch.yml`、locale、icon、README 和 LICENSE，不含测试、工具或历史交付物。
 - 插件 row id 仍为 `axonhub-session-trace-headers`，Client 模块注册 id 与包名均为 `@onesnowmen/dsh-axonhub-trace-headers`。Host/Client 运行代码与旧私有开发包相同，只改包身份与发布元数据。

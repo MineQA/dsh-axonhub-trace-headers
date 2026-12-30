@@ -1,0 +1,97 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node and npm
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check index.js
+          node --check client.js
+          node --check scripts/release-preflight.cjs
+          node --check scripts/release-preflight.check.cjs
+          node --check test/verify-client.cjs
+
+      # A manual dispatch on main is verification only. Host/subagent DSH
+      # runtime checks stay documented as local release gates.
+      - name: Run portable Client regression check
+        run: node test/verify-client.cjs
+
+      - name: Check release guard rules
+        run: node scripts/release-preflight.check.cjs
+
+      - name: Check package metadata, archive, and release identity
+        env:
+          RELEASE_PREFLIGHT_MODE: ${{ github.event_name == 'workflow_dispatch' && 'structural' || 'release' }}
+        run: node scripts/release-preflight.cjs
+
+  publish:
+    name: Publish with npm Trusted Publishing
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node, npm, and the public registry
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check index.js
+          node --check client.js
+          node --check scripts/release-preflight.cjs
+          node --check scripts/release-preflight.check.cjs
+          node --check test/verify-client.cjs
+
+      - name: Run portable Client regression check
+        run: node test/verify-client.cjs
+
+      - name: Recheck release identity before requesting OIDC authority
+        run: node scripts/release-preflight.cjs
+
+      - name: Publish public package with provenance
+        run: npm publish --provenance --access public --tag latest
+
+      - name: Record published coordinates
+        run: |
+          echo "Published @onesnowmen/dsh-axonhub-trace-headers@$(node -p "require('./package.json').version") from ${GITHUB_SHA} by workflow ${GITHUB_WORKFLOW_REF}" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://www.npmjs.com/package/@onesnowmen/dsh-axonhub-trace-headers" >> "$GITHUB_STEP_SUMMARY"
