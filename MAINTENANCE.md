@@ -55,6 +55,9 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 - **安装版接口核对**：`PiAiRequestHeaderContext` 仍含 `provider/model/baseURL/sessionId/purpose`，waterfall 仍为 `llm-pi-ai/request-headers(request, headers, next)`，`requestHeaders` 先调用贡献者再只覆盖 `attributionHeaders()`（`rc.1` 仅 `user-agent`）。Agent 事件仍为同一组名称和作用域注入载荷；`agentEvents` 现在注入 `agent` 并采用 `scopeTarget(agent,agent)`，根上下文监听器未限定作用域仍可观察全部。`Agent.id/session.id/session.header`、`SubagentRuntime.rootOf(agent)` 返回 Agent 的形状保留；但 `rc.1` 对没有活跃 owner 的已委托子代理调用 `rootOf` 会抛错，Host 原本的 `try/catch` 加已观察根缓存/`header.parentSession` 后备可正确处理，已新增回归。Client 的 `configForms.get/whileServed/mutate`、`ProviderDirectoryEntry.provider`、locale `register/bind` 与设置插槽约定保留。真实 `Schemastery` projection、Host 44 项、子代理46项、Client12项全部通过；运行代码只为说明新 purpose 增加注释，算法无需迁移。
 - **新 purpose `'translation'`**：`rc.1` 将翻译改为 `auxiliary-model`，`dsh-experimental-translator` 以 `purpose:'translation'` 调模型；该调用只从 route 构造 `prepareCall`，不传 `sessionId`，因此插件不写任何头，也不会将界面发起的独立翻译并入活跃 Trace。若未来调用方带 `sessionId`，该 purpose 按会话级辅助调用只写 Thread，不写 Trace；Host 注释与回归已固化此约定。普通/自动审查/轮内压缩/标题/时间线仍按原规则。
 
+- **`1.0.2` 发布与 provenance 验收**：发布提交 `034c0ef2d5394cfc292f1698a47593f345b93ca1` 已推送到公开 `main`，推送 CI [52786264950](https://github.com/MineQA/dsh-axonhub-trace-headers/actions/runs/52786264950) 成功；同提交的注释标签 `v1.0.2` 触发 Publish [52786396026](https://github.com/MineQA/dsh-axonhub-trace-headers/actions/runs/52786396026)，verify job 成功，经 `MineQA` 批准 `npm-release` 后 publish job 成功。npm 记录发布时间 `2026-12-30T16:07:07.005Z`，`latest=1.0.2`、GPL-3.0-only、`engines.dsh=^0.3.0-rc.3 || ^0.4.0-rc.1`，发布者为 `GitHub Actions <npm-oidc-no-reply@github.com>`。匿名 tarball 24,017 字节、精确9文件，SHA-256 `f2d2c0ef24754777034968dbe97faf05bae79f3d9fdd401acbe7f3004c4b714c`、SHA-1 `8de35ec92f1688866720f01f0383bf702d22e398`；重算 SHA-512 与 `dist.integrity` 一致，解包九文件与标签源码逐字节相同。registry attestations 返回 publish 与 SLSA provenance v1；解码得 workflow 为 `MineQA/dsh-axonhub-trace-headers/.github/workflows/publish.yml`、`refs/tags/v1.0.2`、gitCommit `034c0ef…`、builder 为 GitHub hosted runner、invocation 为本次 run attempt 1。全新临时 npm consumer 安装该版本后 `npm audit signatures` 退出 0，报告1个已验证 registry 签名和1个已验证 attestation。
+- **隔离安装与 desktop 升级验收**：先用 `pnpm pack` 的本地 `1.0.2` 归档在临时 `DSH_HOME` 的全新 `rc1-smoke` profile 中通过真实 DSH `plugin add` 安装；`--dump-config` 解析出 scoped 模块及默认 AxonHub 配置，安装九文件与归档逐字节一致。发布可见后，在本机 desktop 用受支持的 `plugin_manager` 流程升级：`install_bundle @onesnowmen/dsh-axonhub-trace-headers@1.0.2` 因同名 `1.0.0` 已安装返回 `already-installed`，按工具指引先 `remove_bundle` 旧包（`application: applied`），再 `install_bundle` 精确版本 `1.0.2`（`application: applied`、`changed:true`、`warnings:[]`、`version:1.0.2`）。fresh `list_plugins` 显示 row `include:axonhub-session-trace-headers`、模块 scoped、`enabled:true`、`fiberPhase:active`；fresh `list_bundles` 显示 `@onesnowmen/dsh-axonhub-trace-headers@1.0.2`、`installed:true`、`enabled:true`、无 `incompatible-version` 或其它 error。profile 依赖精确为 `1.0.2`，安装的九个文件与匿名 registry tarball 逐字节相同，`cordis.patch.yml` 与升级前备份一致，其他依赖未改变（仅 profile bundles 列表中该包位置因重装移到末尾）。升级前备份位于临时目录 `/tmp/desktop-profile-backup-20261231/`，不是长期配置来源。
+
 ### 历史交付与公开安装关系
 
 - npm 包：`@onesnowmen/dsh-axonhub-trace-headers@1.0.0`，许可证 `GPL-3.0-only`。公开用户通过 DSH 插件管理器安装；归档只含 `index.js`、`client.js`、`cordis.patch.yml`、locale、icon、README 和 LICENSE，不含测试、工具或历史交付物。
@@ -181,6 +184,10 @@ DSH `0.4.0-rc.1` 验收（2026-12-30）：
 
 - 安装版真实 `Schemastery`/Host/子代理/Client 三组回归为 **44 / 46 / 12 项通过**；旧 `0.3.0-rc.3` 真实验证是历史证据，不回写成在 `0.4` 上重新抓包。
 - DSH `0.4.0-rc.1` 对 `1.0.1` 的拒绝首先由真实 `list_bundles` 返回 `incompatible-version` 复现；兼容判断源码确认使用 `semver.satisfies(runtimeVersion, range, {includePrerelease:true})` 且 `engines.dsh` 单独决定。实际安装/激活与发布验收数据见第2节对应记录。
+
+DSH `0.4.0-rc.1` 运行状态：
+
+- 本机 desktop 在 `1.0.2` 安装/启用后日志 `plugins.summary` 为 `entries:268, enabled:239, active:239, failed:0, notLoaded:0, pending:0`；插件 row 和 Host/Client bundle 均为 active。此次升级验证到“真实安装、组合、激活、文件一致、源码契约与回归”；没有在重载后再次抓取模型请求的实际网络头，也没有恢复 Edge/UI 人工检查。头注入正确性依据 rc.1 安装源码不变的 waterfall 契约与本地回归。
 
 未验证/仍需真实施用时确认：
 
