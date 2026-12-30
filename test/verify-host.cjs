@@ -94,6 +94,19 @@ function applyPathOp(section, op, schema) {
   console.log('== Static / package');
   for (const f of ['package.json', 'locale/en.json', 'locale/zh.json']) check('valid JSON: ' + f, () => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')));
   check('client.js parses', () => new vm.Script(fs.readFileSync(path.join(DIR, 'client.js'), 'utf8'), { filename: 'client.js' }));
+  check('engines.dsh admits tested 0.3/0.4 releases, including the running DSH, and rejects outside prereleases', () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(DIR, 'package.json'), 'utf8'));
+    const semver = createRequire(path.join(ASAR, 'dsh-plugin-manager', 'package.json'))('semver');
+    const runtimeVersion = JSON.parse(fs.readFileSync(path.join(ASAR, 'dsh', 'package.json'), 'utf8')).version;
+    const range = manifest.engines.dsh;
+    for (const version of ['0.3.0-rc.3', '0.3.0-rc.5', '0.3.0', '0.3.9', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.0', '0.4.1-alpha.1', '0.4.9']) {
+      assert.equal(semver.satisfies(version, range, { includePrerelease: true }), true, `should admit ${version}`);
+    }
+    for (const version of ['0.3.0-rc.2', '0.4.0-alpha.3', '0.5.0-rc.1', '0.5.0']) {
+      assert.equal(semver.satisfies(version, range, { includePrerelease: true }), false, `should reject ${version}`);
+    }
+    assert.equal(semver.satisfies(runtimeVersion, range, { includePrerelease: true }), true);
+  });
   const mod = await import(pathToFileURL(path.join(DIR, 'index.js')).href);
   check('Host exports', () => assert.deepEqual(Object.keys(mod).sort(), ['Config', 'apply']));
 
@@ -184,7 +197,7 @@ function applyPathOp(section, op, schema) {
 
   check('before any turn: only Thread, no bogus session-wide Trace', () => assert.deepEqual(request('AxonHub', 'sA'), { 'AH-Thread-Id': 'sA' }));
   check('auxiliary calls before any turn belong to the session Thread, never to a session-wide Trace', () => {
-    for (const purpose of ['compaction', 'auto-review', 'session-title', 'timeline-report', 'future-extension']) {
+    for (const purpose of ['compaction', 'auto-review', 'session-title', 'timeline-report', 'translation', 'future-extension']) {
       assert.deepEqual(request('AxonHub', 'sA', purpose), threadOnly('sA'), purpose);
     }
   });
@@ -197,12 +210,16 @@ function applyPathOp(section, op, schema) {
   check('title generation and timeline reports stay independent even inside an active turn', () => {
     for (const purpose of ['session-title', 'timeline-report']) assert.deepEqual(request('AxonHub', 'sA', purpose), threadOnly('sA'), purpose);
   });
+  check('rc.1 auxiliary-model translation is independent of the active turn and headers require a sessionId', () => {
+    assert.deepEqual(request('AxonHub', 'sA', 'translation'), threadOnly('sA'));
+    assert.deepEqual(request('AxonHub', undefined, 'translation'), {});
+  });
   check('unknown and null purposes fail safe to session-scoped Thread only', () => {
     assert.deepEqual(request('AxonHub', 'sA', 'future-extension'), threadOnly('sA'));
     assert.deepEqual(request('AxonHub', 'sA', null), threadOnly('sA'));
   });
   check('auxiliary calls never disturb ordinary calls in the same turn', () => {
-    for (const purpose of ['session-title', 'timeline-report', 'future-extension', 'auto-review', 'compaction']) request('AxonHub', 'sA', purpose);
+    for (const purpose of ['session-title', 'timeline-report', 'translation', 'future-extension', 'auto-review', 'compaction']) request('AxonHub', 'sA', purpose);
     assert.deepEqual(request('AxonHub', 'sA'), both('sA', 1));
   });
   check('pre-step also arms the turn when claimed was not observed', () => {
@@ -217,12 +234,12 @@ function applyPathOp(section, op, schema) {
     claim('sA', 2);
     assert.deepEqual(request('AxonHub', 'sA'), both('sA', 2));
     for (const purpose of ['compaction', 'auto-review']) assert.deepEqual(request('AxonHub', 'sA', purpose), both('sA', 2), purpose);
-    for (const purpose of ['session-title', 'timeline-report', 'future-extension']) assert.deepEqual(request('AxonHub', 'sA', purpose), threadOnly('sA'), purpose);
+    for (const purpose of ['session-title', 'timeline-report', 'translation', 'future-extension']) assert.deepEqual(request('AxonHub', 'sA', purpose), threadOnly('sA'), purpose);
   });
   check('sessions are isolated', () => assert.deepEqual(request('AxonHub', 'sC'), { 'AH-Thread-Id': 'sC' }));
   check('unconfigured provider receives nothing, including auxiliary calls', () => {
     assert.deepEqual(request('OtherAPI', 'sA'), {});
-    for (const purpose of ['compaction', 'auto-review', 'session-title', 'timeline-report', 'future-extension']) assert.deepEqual(request('OtherAPI', 'sA', purpose), {}, purpose);
+    for (const purpose of ['compaction', 'auto-review', 'session-title', 'timeline-report', 'translation', 'future-extension']) assert.deepEqual(request('OtherAPI', 'sA', purpose), {}, purpose);
   });
   check('live config: enable another provider, disable Trace on AxonHub', () => {
     current = { AxonHub: { enabled: true, threadHeader: true, traceHeader: false }, OtherAPI: { enabled: true, threadHeader: true, traceHeader: true } };
@@ -233,7 +250,7 @@ function applyPathOp(section, op, schema) {
     assert.deepEqual(request('AxonHub', 'sA', 'session-title'), threadOnly('sA'));
     assert.deepEqual(request('OtherAPI', 'sC'), both('sC', 1));
     for (const purpose of ['auto-review', 'compaction']) assert.deepEqual(request('OtherAPI', 'sC', purpose), both('sC', 1), purpose);
-    for (const purpose of ['session-title', 'timeline-report', 'future-extension']) assert.deepEqual(request('OtherAPI', 'sC', purpose), threadOnly('sC'), purpose);
+    for (const purpose of ['session-title', 'timeline-report', 'translation', 'future-extension']) assert.deepEqual(request('OtherAPI', 'sC', purpose), threadOnly('sC'), purpose);
   });
   check('Volatile-like getters for each switch are read live too', () => {
     const getters = { providers: { get: () => ({ AxonHub: { enabled: { get: () => true }, threadHeader: { get: () => true }, traceHeader: { get: () => true } } }) } };

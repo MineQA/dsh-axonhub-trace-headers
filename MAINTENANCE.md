@@ -1,6 +1,6 @@
 # AxonHub × DSH 项目维护说明
 
-最后核对：2026-12-30；DSH `0.3.0-rc.3`，安装目录 `D:\DSH-NEXT`。首个公开稳定版为 `@onesnowmen/dsh-axonhub-trace-headers@1.0.0`，GPL-3.0-only；公开仓库与 npm 归档是用户入口，本文是本仓库维护者的交接说明，不进入 npm 运行包。
+最后核对：2026-12-30；当前安装与验证版本 DSH `0.4.0-rc.1`（历史真实验证基线 `0.3.0-rc.3` 仍保留支持），安装目录 `D:\DSH-NEXT`。当前公开补丁为 `@onesnowmen/dsh-axonhub-trace-headers@1.0.2`，GPL-3.0-only；首个公开稳定版为 `1.0.0`。公开仓库与 npm 归档是用户入口，本文是本仓库维护者的交接说明，不进入 npm 运行包。
 
 `E:\dshTemp` 是 DSH 的共享默认工作区，不同对话可能并存，不应在它的根目录散放本项目文件。本项目全部收拢在下一级目录 `E:\dshTemp\dsh-axonhub-trace-headers\`；下文相对路径都以该目录为根。
 
@@ -15,8 +15,9 @@
 | `package.json`、`cordis.patch.yml` | 公开 npm 包声明、bundle 入口与默认插入配置 | 包是 ESM；测试脚本因此使用 `.cjs`；运行时包身份是 scoped，挂载 row id 不变 |
 | `locale/*.json` | 插件清单/卡片的标题、描述等静态文案 | 卡片内联文案在 `client.js`，改文案时两处一起检查 |
 | `README.md` | 面向使用者的行为与限制说明 | 行为改变时先更新这里 |
+| `CHANGELOG.md` | 公开版本变更记录（含兼容范围、验证基线与打包说明） | 不进入 npm 九项归档，但随源码与版本标签公开 |
 | `MAINTENANCE.md` | 本维护交接说明：安装关系、机制、验证与约定 | 目录、命令或维护流程改变时同步更新 |
-| `test/*.cjs` | 可重复运行的 Host、子代理、Client 回归验证 | 基线为 42 + 45 + 12 项，全部通过 |
+| `test/*.cjs` | 可重复运行的 Host、子代理、Client 回归验证 | DSH 0.4.0-rc.1 基线为 44 + 46 + 12 项，全部通过 |
 | `tools/explore-asar.cjs` | 通过 DSH 自带 Node 只读浏览 `app.asar` | 不运行 Electron GUI，不解包整个 `app.asar`；包是 ESM，工具须保留 `.cjs` |
 | `.github/workflows/ci.yml`、`publish.yml` | GitHub 托管 CI 与受保护 OIDC 发布 | 发布只从 `v*` 标签；仅 publish job 可取得短时 id-token，不写入 npm token；不进入 npm 包 |
 | `scripts/release-preflight.cjs`、`.check.cjs` | 发布元数据/标签/祖先/registry/真实归档闸门及离线规则回归 | 无第三方依赖，不进入 npm 包；新增或删除运行文件时同步精确的九项归档契约 |
@@ -44,6 +45,15 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 - **2026-12-30 首次由 GitHub Actions 完成真实 npm OIDC 发布（上条 Pending validation 已解除）**：正式补丁 `1.0.1` 的发布提交 `6e61895` 通过推送 CI [52740445321](https://github.com/MineQA/dsh-axonhub-trace-headers/actions/runs/52740445321)；注释标签 `v1.0.1` 指向该提交并触发 [52740655386](https://github.com/MineQA/dsh-axonhub-trace-headers/actions/runs/52740655386)。verify job 成功，经 `MineQA` 在 `npm-release` 明确批准后 publish job 从开始到完成全部成功，包括 OIDC 发布及 provenance。npm 页面重新读取显示可信发布者 `MineQA/dsh-axonhub-trace-headers` / `publish.yml` / `npm-release` 为 **Valid**（不再 Pending），包页面显示 `1.0.1 Public`，版本旁有已验证标记。
 - **`1.0.1` registry 与隔离安装验收**：2026-12-30T11:40:39.255Z 发布，`latest=1.0.1`，GPL-3.0-only，npm 记录发布者为 `GitHub Actions <npm-oidc-no-reply@github.com>`（非本机交互用户）。公开归档 23,558 字节、9 文件，SHA-256 `7c1a632593260f0862e2c578883b28529bf5e6a1557e389d258d49de64ef698c`，SHA-1 `a8c4554c87c4e6419d6e95ee2a6d8054c305ee07`；匿名下载重算 SHA-512 与 registry `dist.integrity` 一致。registry attestation 端点同时返回 publish 与 SLSA provenance v1；解码 provenance 的 workflow 为 `https://github.com/MineQA/dsh-axonhub-trace-headers/.github/workflows/publish.yml`、`refs/tags/v1.0.1`，builder 为 GitHub hosted runner，invocation 指向本次运行 attempt 1。全新 npm consumer 安装两包后 `npm audit signatures` 退出 0，invalid/missing 均为空。
 - **隔离 DSH 安装未扰动 desktop**：在仓库外既有临时 `online-smoke` profile 用真实 DSH `plugin add @onesnowmen/dsh-axonhub-trace-headers@1.0.1` 在线升级成功，依赖精确为 `1.0.1`，`--dump-config` 解析 scoped 模块；安装的 9 个文件与匿名下载 tarball 解包后的文件逐字节 SHA-256 全部一致。desktop profile 不在此次验证中升级，仍保留已安装的 `1.0.0`；本次未重新做桌面窗口点击或真实模型抓包，也不声称已验证它们。
+
+### DSH `0.4.0-rc.1` 兼容维护（2026-12-30）
+
+- **阻塞原因**：升级后的实际运行版本为 `0.4.0-rc.1`，desktop profile 保留的 registry `1.0.0` 被 `evaluatePluginCompatibility` 以 `incompatible-version` 拒绝：`engines.dsh` 仍是 `^0.3.0-rc.3`。这不是运行时接口报错，也没有修改或豁免用户 profile 来绕过检查。
+- **上游公开版本核对**：发布维护时匿名读取 npm registry，`dist-tags.latest` 与 `next` 已是 `0.4.0-rc.2`（2026-12-29T11:51:58.925Z），`alpha` 是 `0.4.1-alpha.1`；本机实测目标是 `0.4.0-rc.1`（2026-12-26T16:31:22.367Z）。对应 GitHub `deepseek-ai/deepseek-harness` releases：`rc.2` 仅修复新文件权限（0644）与特定结束轮次的分叉按钮，未列 API 变更；`0.4.1-alpha.1` 有 Cordis 生命周期、pi-ai 1.12 等后续迁移项，**未安装未实测**。`^0.4.0-rc.1` 按 semver 可接受后续 `0.4.x` 预发布（包括 `0.4.1-alpha.1`），这是范围的向前兼容余量，不是逐版本验证声明。
+- **范围选择**：`engines.dsh` 改为 `^0.3.0-rc.3 || ^0.4.0-rc.1`。用 DSH 0.4.0-rc.1 携带的真实 `semver@7.8.5`、按 DSH 的 `{includePrerelease:true}` 判定：接受 `0.3.0-rc.3`、`0.3.0-rc.4/5`、`0.3.0`、`0.3.x`、`0.4.0-rc.1/2`、`0.4.0`、`0.4.x`（含范围内的后续预发布）；拒绝 `0.3.0-rc.2`、`0.4.0-alpha.1~3`、`0.5.0-rc.1` 和 `0.5.0`。没有使用 `>=0.3.0-rc.3 <0.5.0`，因为 `includePrerelease` 会连未适配的 `0.4.0-alpha.*`、`0.5.0-rc.*` 也放行。
+- **`rc.1` 发布说明与升级指南审阅**：`0.4.0-rc.1` 是汇总自 `0.3.0-rc.5` 的候选版。读取安装版 `upgrade-guide/README.md` 中 `v0.3.0-rc.3` 至 `v0.4.0-alpha.3` 各节，直接对照 `agent-carrier`、`auxiliary-models`、`subagent-fork-step`、`subagent-results`、`cordis-event-options`；其余（工具注册表迁移、工作区/Forge/搜索/远程停止、CUA、PTC、凭证等）不触及本插件使用的接口而跳过。`0.4.1-alpha.1` 的独立升级说明未作为本机安装版验证。
+- **安装版接口核对**：`PiAiRequestHeaderContext` 仍含 `provider/model/baseURL/sessionId/purpose`，waterfall 仍为 `llm-pi-ai/request-headers(request, headers, next)`，`requestHeaders` 先调用贡献者再只覆盖 `attributionHeaders()`（`rc.1` 仅 `user-agent`）。Agent 事件仍为同一组名称和作用域注入载荷；`agentEvents` 现在注入 `agent` 并采用 `scopeTarget(agent,agent)`，根上下文监听器未限定作用域仍可观察全部。`Agent.id/session.id/session.header`、`SubagentRuntime.rootOf(agent)` 返回 Agent 的形状保留；但 `rc.1` 对没有活跃 owner 的已委托子代理调用 `rootOf` 会抛错，Host 原本的 `try/catch` 加已观察根缓存/`header.parentSession` 后备可正确处理，已新增回归。Client 的 `configForms.get/whileServed/mutate`、`ProviderDirectoryEntry.provider`、locale `register/bind` 与设置插槽约定保留。真实 `Schemastery` projection、Host 44 项、子代理46项、Client12项全部通过；运行代码只为说明新 purpose 增加注释，算法无需迁移。
+- **新 purpose `'translation'`**：`rc.1` 将翻译改为 `auxiliary-model`，`dsh-experimental-translator` 以 `purpose:'translation'` 调模型；该调用只从 route 构造 `prepareCall`，不传 `sessionId`，因此插件不写任何头，也不会将界面发起的独立翻译并入活跃 Trace。若未来调用方带 `sessionId`，该 purpose 按会话级辅助调用只写 Thread，不写 Trace；Host 注释与回归已固化此约定。普通/自动审查/轮内压缩/标题/时间线仍按原规则。
 
 ### 历史交付与公开安装关系
 
@@ -143,10 +153,10 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/test/verify-client.cjs
 ```
 
-最后整理后的基线：
+当前基线（DSH `0.4.0-rc.1` 安装版）：
 
-- `verify-host.cjs`：**ALL CHECKS PASSED: 42**。静态检查、真实安装版 Schemastery、volatile projection、配置归一化/保存路径、普通与辅助请求、显式禁头等。
-- `verify-subagents.cjs`：**SUBAGENT CHECKS COMPLETE: 45 passed**。三档模式、多级/冷恢复、runtime root、普通 fork 排除、后台延续、follow-up/steer、完成通知唤醒、人工直接联系、重叠边界、TTL/容量、缺事件回退。
+- `verify-host.cjs`：**ALL CHECKS PASSED: 44**。静态检查、用安装版 `semver` 验证 `engines.dsh` 接受当前运行版本与各边界（拒绝 `0.3.0-rc.2`、`0.4.0-alpha.3`、`0.5.0-rc.1`、`0.5.0`）、真实安装版 Schemastery、volatile projection、配置归一化/保存路径、普通与辅助请求、新增 `translation` 独立归属、显式禁头等。测试只要求当前运行版本在范围内，不锁死到某一个补丁，便于后续升级。
+- `verify-subagents.cjs`：**SUBAGENT CHECKS COMPLETE: 46 passed**。三档模式、多级/冷恢复、runtime root、`rc.1 rootOf` 对非活跃子代理抛错后保留已观察根、普通 fork 排除、后台延续、follow-up/steer、完成通知唤醒、人工直接联系、重叠边界、TTL/容量、缺事件回退。
 - `verify-client.cjs`：**CLIENT CHECKS COMPLETE: 12 passed**。延迟 CJS 注册、React hook shim、三档展示、旧值/非法值回退、保存仅改目标字段、失败提示等。
 
 脚本按自身位置解析包根目录；Host/Schemastery 路径默认从运行自己的 DSH 可执行文件推导，也可用 `DSH_INSTALL_ROOT` 指向另一安装目录。测试不硬编码 `E:\dshTemp`，整个项目搬走仍可运行；测试从源码仓库而非 npm 运行归档取得。测试仍在 Windows/MSYS 下用 DSH 可执行文件运行。升级 DSH 后先重跑；事件或内部 API 变化导致失败时，用 `tools/explore-asar.cjs` 对照新安装源码，再调整实现和夹具。
@@ -166,6 +176,11 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 - 通过只读短任务做过一次真实原生子代理委派：子任务以 `agent-message` 入队并带根 `:t7` 锚点；子代理自己的 session id 与 `turn=1`；runtime 根解析为父根会话，内部有效 Trace 为继承根 `:t7`。当时供应商仍为默认 `independent`，所以子代理真实发出的头是自己的 Thread 和自己的孩子 `:t1` Trace——这是兼容默认值生效的证据，不是共享模式线上验证。
 - 子代理结束后的 `subagent-settled` 通知观察到发送者最近锚点仍为根 `:t7`。真实模型 prober 会消耗一次模型调用，不是自动回归测试的一部分；测试夹具已覆盖各分支。
 - 临时诊断已从源码与工作区完全移除，最终插件运行源无 `node:fs`、写日志、网络或密钥读取。
+
+DSH `0.4.0-rc.1` 验收（2026-12-30）：
+
+- 安装版真实 `Schemastery`/Host/子代理/Client 三组回归为 **44 / 46 / 12 项通过**；旧 `0.3.0-rc.3` 真实验证是历史证据，不回写成在 `0.4` 上重新抓包。
+- DSH `0.4.0-rc.1` 对 `1.0.1` 的拒绝首先由真实 `list_bundles` 返回 `incompatible-version` 复现；兼容判断源码确认使用 `semver.satisfies(runtimeVersion, range, {includePrerelease:true})` 且 `engines.dsh` 单独决定。实际安装/激活与发布验收数据见第2节对应记录。
 
 未验证/仍需真实施用时确认：
 

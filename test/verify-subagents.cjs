@@ -43,6 +43,7 @@ function harness(mod, providers, runtimeRoots = {}) {
   return {
     listeners,
     setProviders(next) { current = next; },
+    dropRoot(id) { roots.delete(String(id)); },
     insert(agent, message) { on('agent/inbox/inserted')({ agent, message }); },
     claim(agent, turn, message = plain()) { on('agent/inbox/claimed')({ agent, message, turn }); },
     preStep(agent, turn, messages = []) {
@@ -189,6 +190,18 @@ function harness(mod, providers, runtimeRoots = {}) {
     noRuntime.claim(detached, 1, human());
     check('without runtime root or observed ancestry only known header edges are used (no invented root)', () => {
       assert.deepEqual(noRuntime.request('detached-B'), both('unknown-parent-B', 'detached-B:t1'));
+    });
+    const cachedChild = subAgent('child-rc1-cache', 'root-rc1-cache');
+    const cached = harness(mod, { AxonHub: provider('shared-thread') }, { 'child-rc1-cache': 'root-rc1-cache' });
+    cached.claim(cachedChild, 1, human());
+    // rc.1 rootOf accepts only the exact live caller and throws for a delegated
+    // agent without an active runtime owner. The already observed root stays valid.
+    cached.dropRoot('child-rc1-cache');
+    cached.status(cachedChild, 'idle');
+    cached.claim(cachedChild, 2, human());
+    check('rc.1 rootOf throwing after the child becomes idle does not lose its observed tree root', () => {
+      assert.deepEqual(cached.request('child-rc1-cache'), both('root-rc1-cache', 'child-rc1-cache:t2'));
+      assert.deepEqual(cached.request('child-rc1-cache', 'session-title'), threadOnly('root-rc1-cache'));
     });
   }
 

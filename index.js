@@ -141,6 +141,11 @@ export function apply(ctx, config) {
   // Causal attribution belongs to the exact queued message object, so a later
   // unrelated wakeup cannot pick up whichever parent happened to be active then.
   const messageAnchors = new WeakMap()
+  // Only these purposes belong to an active user turn. Declared session-scoped
+  // purposes stay Thread-only: 'session-title', 'timeline-report', and the
+  // DSH >= 0.4.0-rc.1 auxiliary-model 'translation' (which currently sends no
+  // sessionId, so it receives no attribution headers at all). Unknown purposes
+  // stay conservative on the same path rather than inheriting an unrelated turn.
   const TURN_PURPOSES = new Set([undefined, 'auto-review', 'compaction'])
   const CAUSAL_MESSAGE_KINDS = new Set(['agent-message', 'subagent-settled'])
   // Agent exposes `id` (and `session.id`); there is no `agent.sessionId` property.
