@@ -1,6 +1,6 @@
 {
   "name": "@onesnowmen/dsh-axonhub-trace-headers",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Per-provider AxonHub Thread/Trace headers for DSH pi-ai requests, with layered auxiliary-call and optional subagent attribution.",
   "license": "GPL-3.0-only",
   "publishConfig": { "access": "public" },
