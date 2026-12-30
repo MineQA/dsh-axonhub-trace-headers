@@ -4,7 +4,7 @@
 
 ## 安装与许可
 
-通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-axonhub-trace-headers@1.0.0`。包名为 `@onesnowmen/dsh-axonhub-trace-headers`，插件挂载 id 与设置卡片仍使用 `axonhub-session-trace-headers`。首个公开版本 `1.0.0` 采用 **GPL-3.0-only**；全文见仓库中的 [LICENSE](./LICENSE)，公开源码、问题反馈和版本标签位于 [MineQA/dsh-axonhub-trace-headers](https://github.com/MineQA/dsh-axonhub-trace-headers)。
+通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-axonhub-trace-headers@1.0.1`。包名为 `@onesnowmen/dsh-axonhub-trace-headers`，插件挂载 id 与设置卡片仍使用 `axonhub-session-trace-headers`。首个公开版本 `1.0.0` 采用 **GPL-3.0-only**，当前补丁发布及后续正式版本由 GitHub Actions 经 npm Trusted Publishing（OIDC）发布并生成 provenance；许可证全文见仓库中的 [LICENSE](./LICENSE)，公开源码、问题反馈和版本标签位于 [MineQA/dsh-axonhub-trace-headers](https://github.com/MineQA/dsh-axonhub-trace-headers)。
 
 - 插件仅在 DSH `0.3.0-rc.3` 上实测；清单声明 `^0.3.0-rc.3`，不声称所有满足范围的版本都已验证。
 - 运行时无需安装运行依赖或执行构建脚本，读取/写入的是请求头与 DSH 设置，不自行联网、不保存独立用户数据库。
@@ -50,7 +50,7 @@
 
 ## 源码、许可与回归检查
 
-GPL-3.0-only 许可证全文见 [LICENSE](./LICENSE)。公开 npm 归档（`@onesnowmen/dsh-axonhub-trace-headers@1.0.0`）只携带运行所需 Host/Client、patch、locale、icon、README 与 LICENSE；测试、开发工具和历史 `.axplugin` 保留在公开源码仓库，不进入运行包。
+GPL-3.0-only 许可证全文见 [LICENSE](./LICENSE)。公开 npm 归档（`@onesnowmen/dsh-axonhub-trace-headers@1.0.1`）只携带运行所需 Host/Client、patch、locale、icon、README 与 LICENSE；测试、开发工具和历史 `.axplugin` 保留在公开源码仓库，不进入运行包。
 
 测试脚本放在仓库的 `test/` 目录，采用 `.cjs`（包本身是 ESM），并按脚本位置寻找插件源，不依赖工作区外的测试夹具。它们需要当前安装的 DSH 自带 Electron Node 运行时和真实 Schemastery；可用环境变量 `DSH_INSTALL_ROOT` 指定包含 `resources/app.asar` 的安装根目录。下面是在 Windows Git Bash 中从临时目录调用仓库测试的通用形式，`REPO` 替换为你的仓库绝对路径；这样也可避免嵌入式 Electron 的 crashpad 输出在工作区生成 `debug.log`：
 
