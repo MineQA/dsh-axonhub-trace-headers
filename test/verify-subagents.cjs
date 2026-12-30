@@ -1,4 +1,4 @@
-// Subagent attribution verification for @local/axonhub-session-trace-headers.
+// Subagent attribution verification for @onesnowmen/dsh-axonhub-trace-headers.
 // Drives the installed Host entry with the public event/message shapes from DSH 0.3.0-rc.3.
 const assert = require('node:assert/strict');
 const path = require('node:path');

@@ -17,7 +17,7 @@ const check = (name, fn) => {
 async function main() {
   let definition;
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '..', 'client.js'), 'utf8'), { window: { __ModuleLoader__: { load(d) { definition = d; } } } }, { filename: 'client.js' });
-  check('registers lazy-CJS module under package id', () => assert.equal(definition.id, '@local/axonhub-session-trace-headers'));
+  check('registers lazy-CJS module under package id', () => assert.equal(definition.id, '@onesnowmen/dsh-axonhub-trace-headers'));
 
   const hookState = { cursor: 0, states: [] };
   const React = {

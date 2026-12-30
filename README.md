@@ -2,6 +2,14 @@
 
 为 pi-ai 的模型请求写入 AxonHub 原生 `AH-Thread-Id` 与 `AH-Trace-Id`。每个供应商在「设置 → 模型」的供应商卡片内单独配置，默认只有 AxonHub 预设启用。
 
+## 安装与许可
+
+通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-axonhub-trace-headers@1.0.0`。包名为 `@onesnowmen/dsh-axonhub-trace-headers`，插件挂载 id 与设置卡片仍使用 `axonhub-session-trace-headers`。首个公开版本 `1.0.0` 采用 **GPL-3.0-only**；全文见仓库中的 [LICENSE](./LICENSE)，公开源码、问题反馈和版本标签位于 [MineQA/dsh-axonhub-trace-headers](https://github.com/MineQA/dsh-axonhub-trace-headers)。
+
+- 插件仅在 DSH `0.3.0-rc.3` 上实测；清单声明 `^0.3.0-rc.3`，不声称所有满足范围的版本都已验证。
+- 运行时无需安装运行依赖或执行构建脚本，读取/写入的是请求头与 DSH 设置，不自行联网、不保存独立用户数据库。
+- 供应商选项仍由 DSH 设置保存。若曾安装未公开的 `@local` 开发包，改包名前请先移除旧本地条目并安装 scoped 包，再按需要重新选择供应商选项；不要把 `@local` 当作可从 npm 取得的包名。
+
 ## 普通调用与辅助调用
 
 - **Thread**：启用供应商的所有带 DSH `sessionId` 的请求都写 Thread，包括标题生成、上下文压缩、自动审查和时间线报告。
@@ -40,15 +48,19 @@
 - 一个 Trace 覆盖整棵代理树可能很快超过 AxonHub 推荐的 10–50 个请求（上限约 100）。若只需要统一会话视图、仍希望子任务可单独分析，请选择「共享根 Thread」，不要选择完整继承 Trace。
 - 共享 Thread 和完整继承 Trace 的目的就是让 AxonHub 合并显示多个代理的调用；其界面与统计呈现应按实际 AxonHub 版本验证。
 
-## 开发与回归检查
+## 源码、许可与回归检查
 
-测试脚本放在本包的 `test/` 目录，采用 `.cjs`（包本身是 ESM），并按脚本位置寻找插件源，不依赖工作区外的测试夹具。它们需要当前安装的 DSH 自带 Node 和真实 Schemastery。可在任意目录调用；下面在 `/tmp` 运行，避免嵌入式 Electron 的 crashpad 输出在工作区生成 `debug.log`：
+GPL-3.0-only 许可证全文见 [LICENSE](./LICENSE)。公开 npm 归档（`@onesnowmen/dsh-axonhub-trace-headers@1.0.0`）只携带运行所需 Host/Client、patch、locale、icon、README 与 LICENSE；测试、开发工具和历史 `.axplugin` 保留在公开源码仓库，不进入运行包。
+
+测试脚本放在仓库的 `test/` 目录，采用 `.cjs`（包本身是 ESM），并按脚本位置寻找插件源，不依赖工作区外的测试夹具。它们需要当前安装的 DSH 自带 Electron Node 运行时和真实 Schemastery；可用环境变量 `DSH_INSTALL_ROOT` 指定包含 `resources/app.asar` 的安装根目录。下面是在 Windows Git Bash 中从临时目录调用仓库测试的通用形式，`REPO` 替换为你的仓库绝对路径；这样也可避免嵌入式 Electron 的 crashpad 输出在工作区生成 `debug.log`：
 
 ```bash
 cd /tmp
-ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/test/verify-host.cjs
-ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/test/verify-subagents.cjs
-ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/test/verify-client.cjs
+DSH="/absolute/path/to/DSH/DSH NEXT.exe" # 替换为已安装的 DSH 可执行文件
+REPO="/absolute/path/to/dsh-axonhub-trace-headers"
+ELECTRON_RUN_AS_NODE=1 "$DSH" "$REPO/test/verify-host.cjs"
+ELECTRON_RUN_AS_NODE=1 "$DSH" "$REPO/test/verify-subagents.cjs"
+ELECTRON_RUN_AS_NODE=1 "$DSH" "$REPO/test/verify-client.cjs"
 ```
 
-三个脚本互不依赖，分别覆盖 Host/真实设置 schema（基线 42 项）、子代理谱系与消息锚点（基线 45 项）、Client 卡片与保存（基线 12 项）。它们不需要模型网络调用。升级 DSH 后先重跑；完整安装关系、事件时序、已验证边界和维护步骤见同目录的 [维护说明](./MAINTENANCE.md)。
+三个脚本互不依赖，分别覆盖 Host/真实设置 schema（基线 42 项）、子代理谱系与消息锚点（基线 45 项）、Client 卡片与保存（基线 12 项）。它们不需要模型网络调用。升级 DSH 后先重跑；完整安装关系、事件时序、已验证边界和维护步骤见源码仓库中的维护说明。

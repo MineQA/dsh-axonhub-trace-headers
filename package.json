@@ -1,8 +1,12 @@
 {
-  "name": "@local/axonhub-session-trace-headers",
+  "name": "@onesnowmen/dsh-axonhub-trace-headers",
   "version": "1.0.0",
   "description": "Per-provider AxonHub Thread/Trace headers for DSH pi-ai requests, with layered auxiliary-call and optional subagent attribution.",
-  "private": true,
+  "license": "GPL-3.0-only",
+  "publishConfig": { "access": "public" },
+  "repository": { "type": "git", "url": "git+https://github.com/MineQA/dsh-axonhub-trace-headers.git" },
+  "homepage": "https://github.com/MineQA/dsh-axonhub-trace-headers#readme",
+  "bugs": { "url": "https://github.com/MineQA/dsh-axonhub-trace-headers/issues" },
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -10,7 +14,7 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "LICENSE", "README.md"],
   "engines": { "dsh": "^0.3.0-rc.3" },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },

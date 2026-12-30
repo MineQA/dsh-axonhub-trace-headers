@@ -1,4 +1,4 @@
-// Host/settings verification for @local/axonhub-session-trace-headers against the installed DSH schema implementation.
+// Host/settings verification for @onesnowmen/dsh-axonhub-trace-headers against the installed DSH schema implementation.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

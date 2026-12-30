@@ -1,6 +1,6 @@
 - insert:
     - id: axonhub-session-trace-headers
-      name: '@local/axonhub-session-trace-headers'
+      name: '@onesnowmen/dsh-axonhub-trace-headers'
       config:
         providers:
           AxonHub:

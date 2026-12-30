@@ -1,6 +1,6 @@
 # AxonHub × DSH 项目维护说明
 
-最后核对：2026-12-25；DSH `0.3.0-rc.3`，安装目录 `D:\DSH-NEXT`。
+最后核对：2026-12-30；DSH `0.3.0-rc.3`，安装目录 `D:\DSH-NEXT`。首个公开稳定版为 `@onesnowmen/dsh-axonhub-trace-headers@1.0.0`，GPL-3.0-only；公开仓库与 npm 归档是用户入口，本文是本仓库维护者的交接说明，不进入 npm 运行包。
 
 `E:\dshTemp` 是 DSH 的共享默认工作区，不同对话可能并存，不应在它的根目录散放本项目文件。本项目全部收拢在下一级目录 `E:\dshTemp\dsh-axonhub-trace-headers\`；下文相对路径都以该目录为根。
 
@@ -12,7 +12,7 @@
 |---|---|---|
 | `index.js` | Host 半：配置 schema、事件归属、写入 `AH-Thread-Id` / `AH-Trace-Id` | 运行时无文件、网络或密钥访问；不要重新引入临时诊断代码 |
 | `client.js` | Web 半：在 pi-ai 供应商卡片中显示和保存每供应商设置 | 通过 `configForms` / `form.mutate` 写配置，不直接改 profile 文件 |
-| `package.json`、`cordis.patch.yml` | 本地包声明、bundle 入口与默认插入配置 | 包是 ESM；测试脚本因此使用 `.cjs` |
+| `package.json`、`cordis.patch.yml` | 公开 npm 包声明、bundle 入口与默认插入配置 | 包是 ESM；测试脚本因此使用 `.cjs`；运行时包身份是 scoped，挂载 row id 不变 |
 | `locale/*.json` | 插件清单/卡片的标题、描述等静态文案 | 卡片内联文案在 `client.js`，改文案时两处一起检查 |
 | `README.md` | 面向使用者的行为与限制说明 | 行为改变时先更新这里 |
 | `MAINTENANCE.md` | 本维护交接说明：安装关系、机制、验证与约定 | 目录、命令或维护流程改变时同步更新 |
@@ -28,13 +28,14 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-headers/tools/explore-asar.cjs grep 'pattern' relative/dir 50 2
 ```
 
-## 2. 当前安装关系
+## 2. 公开安装与维护关系
 
-- Profile：`C:\Users\OneSnowmen\.dsh\profiles\desktop`。
-- Profile 的 `node_modules\@local\axonhub-session-trace-headers` 是指向 `E:\dshTemp\dsh-axonhub-trace-headers` 的链接。这个源码包目录同时作为本项目唯一根目录，所以把文档、历史和工具收进下一级时不必移动运行源码或改链接。**不要随意移动或重命名该目录**；若以后移动整个项目，需要同步更新链接或重新安装本地包。
-- Profile 的 `cordis.patch.yml` 中有启用条目，row id 为 `axonhub-session-trace-headers`，包名为 `@local/axonhub-session-trace-headers`。截至最后核对，已保存的供应商设置只有 `AxonHub.enabled=true` 和一个 `asd.enabled=false`；未保存的新字段按默认值解析。
-- 修改 Host/Client 运行代码后，现有实例不会自动替换旧监听器。使用 DSH 的 `plugin_manager` 对该 bundle 入口执行 reload；此前成功的目标是 `include:axonhub-session-trace-headers`，传包名到 `set_plugin` 曾报 `unknown-plugin`。重载后确认插件仍 active 且 `failed:0`。
-- 仅改 README 或测试不需要重载运行插件。
+- npm 包：`@onesnowmen/dsh-axonhub-trace-headers@1.0.0`，许可证 `GPL-3.0-only`。公开用户通过 DSH 插件管理器安装；归档只含 `index.js`、`client.js`、`cordis.patch.yml`、locale、icon、README 和 LICENSE，不含测试、工具或历史交付物。
+- 插件 row id 仍为 `axonhub-session-trace-headers`，Client 模块注册 id 与包名均为 `@onesnowmen/dsh-axonhub-trace-headers`。Host/Client 运行代码与旧私有开发包相同，只改包身份与发布元数据。
+- 旧 `@local/axonhub-session-trace-headers` 只曾是本地链接名称，不是可从 npm 安装的公开包。发布后不得恢复该临时身份；迁移说明见公开 README，安装后应核对 profile 来源为 registry，而不是 `link:`。
+- DSH 将插件配置按 row id 保存在 profile 的 `cordis.patch.yml` 覆盖层。改包名后旧覆盖层可能含旧模块名，应按受支持的配置/插件管理操作移除旧条目、安装 scoped 包并在设置表单中恢复所需供应商选项，不要同时加载两个相同 row id。
+- 本机维护者如需修改 Host/Client，先从 registry 安装状态明确切回受控开发链接，或发布新的补丁版本后在线更新；不要让 canonical 工作区源码变化被误认为已更新 registry 安装副本。运行中重载需确认插件仍 active 且 `failed:0`；仅改 README/测试不需要重载。
+- 修改代码后先在独立干净工作树构建/测试并公布新版本，不覆盖已发布版本。公开源码标签、npm tarball 和许可证必须对应同一个提交；发布前检查归档不含本机路径、私钥、日志或维护工具。
 
 ## 3. 请求归属规则
 
@@ -124,7 +125,7 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 - `verify-subagents.cjs`：**SUBAGENT CHECKS COMPLETE: 45 passed**。三档模式、多级/冷恢复、runtime root、普通 fork 排除、后台延续、follow-up/steer、完成通知唤醒、人工直接联系、重叠边界、TTL/容量、缺事件回退。
 - `verify-client.cjs`：**CLIENT CHECKS COMPLETE: 12 passed**。延迟 CJS 注册、React hook shim、三档展示、旧值/非法值回退、保存仅改目标字段、失败提示等。
 
-脚本按自身位置解析包根目录；Host/Schemastery 路径默认从运行自己的 DSH 可执行文件推导，也可用 `DSH_INSTALL_ROOT` 指向另一安装目录。测试不硬编码 `E:\dshTemp`，整个项目搬走仍可运行，但若搬的是已安装插件目录，必须同步更新 profile 链接。测试仍在 Windows/MSYS 下用 DSH 可执行文件运行。升级 DSH 后先重跑；事件或内部 API 变化导致失败时，用 `tools/explore-asar.cjs` 对照新安装源码，再调整实现和夹具。
+脚本按自身位置解析包根目录；Host/Schemastery 路径默认从运行自己的 DSH 可执行文件推导，也可用 `DSH_INSTALL_ROOT` 指向另一安装目录。测试不硬编码 `E:\dshTemp`，整个项目搬走仍可运行；测试从源码仓库而非 npm 运行归档取得。测试仍在 Windows/MSYS 下用 DSH 可执行文件运行。升级 DSH 后先重跑；事件或内部 API 变化导致失败时，用 `tools/explore-asar.cjs` 对照新安装源码，再调整实现和夹具。
 
 建议修改顺序：
 

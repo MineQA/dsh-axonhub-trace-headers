@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/axonhub-session-trace-headers',
+  id: '@onesnowmen/dsh-axonhub-trace-headers',
   factory(require) {
     const React = require('react')
     const h = React.createElement
