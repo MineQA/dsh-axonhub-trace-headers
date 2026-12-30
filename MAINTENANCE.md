@@ -33,9 +33,16 @@ ELECTRON_RUN_AS_NODE=1 "/d/DSH-NEXT/DSH NEXT.exe" /e/dshTemp/dsh-axonhub-trace-h
 - npm 包：`@onesnowmen/dsh-axonhub-trace-headers@1.0.0`，许可证 `GPL-3.0-only`。公开用户通过 DSH 插件管理器安装；归档只含 `index.js`、`client.js`、`cordis.patch.yml`、locale、icon、README 和 LICENSE，不含测试、工具或历史交付物。
 - 插件 row id 仍为 `axonhub-session-trace-headers`，Client 模块注册 id 与包名均为 `@onesnowmen/dsh-axonhub-trace-headers`。Host/Client 运行代码与旧私有开发包相同，只改包身份与发布元数据。
 - 旧 `@local/axonhub-session-trace-headers` 只曾是本地链接名称，不是可从 npm 安装的公开包。发布后不得恢复该临时身份；迁移说明见公开 README，安装后应核对 profile 来源为 registry，而不是 `link:`。
-- DSH 将插件配置按 row id 保存在 profile 的 `cordis.patch.yml` 覆盖层。改包名后旧覆盖层可能含旧模块名，应按受支持的配置/插件管理操作移除旧条目、安装 scoped 包并在设置表单中恢复所需供应商选项，不要同时加载两个相同 row id。
+- DSH 将插件配置按 row id 保存在 profile 的 `cordis.patch.yml` 覆盖层。改包名后旧覆盖层可能含旧模块名；隔离夹具与真实 desktop 均观察到 DSH 会提示 `patch: name mismatch ... skipping` 并跳过它，新 scoped bundle 仍按自己的默认配置加载。`ConfigEditor.remove()` 只接受 profile patch 新增的 insert 行，重置配置也不会删除带旧 `name` 的覆盖行，因此旧 `@local` 行需先备份后一次性人工清理，不要同时加载两个相同 row id。默认配置不保留旧行里针对已不存在供应商的禁用项；有实际自定义设置的升级者应在安装后重新选择。
 - 本机维护者如需修改 Host/Client，先从 registry 安装状态明确切回受控开发链接，或发布新的补丁版本后在线更新；不要让 canonical 工作区源码变化被误认为已更新 registry 安装副本。运行中重载需确认插件仍 active 且 `failed:0`；仅改 README/测试不需要重载。
 - 修改代码后先在独立干净工作树构建/测试并公布新版本，不覆盖已发布版本。公开源码标签、npm tarball 和许可证必须对应同一个提交；发布前检查归档不含本机路径、私钥、日志或维护工具。
+
+### 2026-12-30 公开上线与本机切换记录
+
+- `onesnowmen` 交互认证并完成 2FA 后发布 `@onesnowmen/dsh-axonhub-trace-headers@1.0.0`。registry 匿名读取 HTTP 200，`latest=1.0.0`，许可证 `GPL-3.0-only`，发布时间 `2026-12-30T08:04:08.201Z`；公开 tarball 匿名下载 23,584 字节，与本地产物逐字节相同，SHA-256 `4f096d869af0cc4f3d711b9d71961d997210fddb06ecef79d65c7abc77b483ef`，SHA-512 integrity 与 registry 相符。npm 新包暂存时自动生成的 `0.0.0-stage` 是内部占位，稳定 `latest` 指向正式 `1.0.0`。
+- 干净隔离 DSH profile `online-smoke` 用真实 `dsh plugin --profile online-smoke add @onesnowmen/dsh-axonhub-trace-headers@1.0.0` 从公共 registry 安装成功；profile 依赖精确版本而非 `link:`，`--dump-config` 将其解析为 scoped 模块，安装副本的 `index.js`、`client.js`、`LICENSE` SHA-256 与打包前源码一致。
+- 本机 desktop profile 通过插件管理器移除旧 `@local` 链接条目并安装 registry `1.0.0`，结果 `application: applied`、`warnings: []`；`list_plugins` 显示模块 `@onesnowmen/dsh-axonhub-trace-headers` enabled 且 `fiberPhase: active`。profile 依赖不再含旧名或 `link:`，新 patch 默认为 `AxonHub.enabled=true`、`threadHeader=true`、`traceHeader=true`，子代理未保存时仍按 `independent`。
+- 切换前备份了 profile 与配置。旧保存覆盖层中实际有效的 `AxonHub.enabled=true` 由新包默认值等价恢复；旧 `asd.enabled=false` 是未配置供应商的遗留项，不再保留。已比对备份确认只移除了旧模块名的不匹配覆盖块，其余 profile YAML 不变。没有对用户发起新的模型网络调用或验证重载后请求头抓包，运行中生效的证据是插件管理器 active 状态、registry 安装副本哈希与配置组合结果。
 
 ## 3. 请求归属规则
 
